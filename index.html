@@ -123,8 +123,11 @@
       <div class="err" id="e-exX">Preencha os campos em branco (ou escolha CLIENTE/CESAN) do que foi marcado.</div>
       <label for="obs" id="obsLbl">Observação</label>
       <textarea id="obs" placeholder="Algo específico que aconteceu na execução"></textarea>
-      <label for="mat">Materiais</label>
-      <textarea id="mat" placeholder="Ex.: 1 adaptador soldável curto 1/2&#10;1 joelho de 3/4&#10;1 lacre"></textarea>
+      <label for="matC">Materiais CESAN</label>
+      <textarea id="matC" class="mat" placeholder="Material da CESAN, um por linha"></textarea>
+      <label for="matG">Materiais Global</label>
+      <textarea id="matG" class="mat" placeholder="Material da Global, um por linha"></textarea>
+      <div class="hint">Coloque cada material no campo de quem forneceu. Deixe em branco o que não usou.</div>
       <div class="err soft" id="e-mat">Nenhum material informado. Se não usou material, toque em <b>Gerar</b> de novo para confirmar.</div>
     </div>
 
@@ -666,7 +669,7 @@ function baixaCod(){
     if(v&&o.baixa[v]) return o.baixa[v];}
   return '';
 }
-$('#mat').addEventListener('input',()=>{st.matOk=false;$('#e-mat').classList.remove('on');});
+['#matC','#matG'].forEach(id=>$(id).addEventListener('input',()=>{st.matOk=false;$('#e-mat').classList.remove('on');}));
 
 /* ---------- SS ---------- */
 function fmtSS(v){
@@ -768,20 +771,22 @@ function check(){
     const sg=row.querySelector('.seg'); if(sg){const b=row.dataset.p===undefined;sg.classList.toggle('bad',b);if(b)blank=true;}});
   document.querySelectorAll('.ex:not(.on) input.x, .ex:not(.on) .seg').forEach(x=>x.classList.remove('bad'));
   set('exX',null,blank);
-  if(ok&&!$('#mat').value.trim()&&!st.matOk){$('#e-mat').classList.add('on');st.matOk=true;ok=false;}
+  if(ok&&!$('#matC').value.trim()&&!$('#matG').value.trim()&&!st.matOk){$('#e-mat').classList.add('on');st.matOk=true;ok=false;}
   if(!ok){const first=document.querySelector('.err.on');if(first)first.scrollIntoView({behavior:'smooth',block:'center'});}
   return ok;
 }
 
 /* ---------- mensagem ---------- */
 function buildMsg(x){
-  const mat=x.mat?x.mat.split(/\n+/).map(s=>s.trim().replace(/[.;,]+$/,'')).filter(Boolean):[];
+  const lista=t=>t?t.split(/\n+/).map(s=>s.trim().replace(/[.;,]+$/,'')).filter(Boolean):[];
+  const mc=lista(x.matC), mg=lista(x.matG);
   const L=[`SS ${x.ss}`,`Serviço: ${x.serv}`];
   if(x.baixa) L.push(`Baixa: ${x.baixa}`);
   L.push(`Data: ${dmy(x.data)}`,`Início: ${x.ini}`,`Final: ${x.fim}`);
   if(x.exec){L.push(`Executado: ${x.exec}`); if(x.obs) L.push(`Observação: ${x.obs}`);}
   else L.push(`Executado: ${x.obs}`);
-  L.push(mat.length?`Material: ${mat.join('; ')}`:'Material: não utilizado');
+  L.push(`Material CESAN: ${mc.length?mc.join('; '):'não utilizado'}`);
+  L.push(`Material Global: ${mg.length?mg.join('; '):'não utilizado'}`);
   L.push(`Equipe: ${x.eq}`,`Fotos: ${x.n} (relatório em PDF)`);
   return L.join('\n');
 }
@@ -802,7 +807,8 @@ function place(doc,im){const X=21,Y=133,AW=553,AH=841.89-Y-18;const k=Math.min(A
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault(); if(!check()) return;
   const x={ss:fmtSS($('#ss').value),serv:st.serv,eq:st.eq,data:$('#data').value,ini:$('#ini').value,fim:$('#fim').value,
-    exec:[...st.ex].sort((a,b)=>a-b).map(exText).join(' '),obs:$('#obs').value.trim().replace(/\s*\n+\s*/g,' '),mat:$('#mat').value.trim(),n:st.photos.length,baixa:baixaCod()};
+    exec:[...st.ex].sort((a,b)=>a-b).map(exText).join(' '),obs:$('#obs').value.trim().replace(/\s*\n+\s*/g,' '),matC:$('#matC').value.trim(),matG:$('#matG').value.trim(),n:st.photos.length,baixa:baixaCod()};
+  x.mat=[x.matC,x.matG].filter(Boolean).join('\n'); // total, para quem ainda lê o campo antigo
   $('#ss').value=x.ss;
   const btn=$('#btnGen'),pr=$('#prog'); btn.disabled=true; pr.style.display='block';
   try{
@@ -840,7 +846,7 @@ $('#btnDl').onclick=download;
 $('#btnCopy').onclick=async()=>toast(await copyMsg()?'Mensagem copiada':'Não consegui copiar');
 $('#btnNew').onclick=()=>{
   st.photos.forEach(p=>URL.revokeObjectURL(p.url)); st.photos=[]; st.manual=false; st.pdf=null; st.serv=''; st.ex=[]; st.matOk=false;
-  ['ss','data','ini','fim','obs','mat'].forEach(id=>$('#'+id).value=''); Object.keys(touched).forEach(k=>delete touched[k]);
+  ['ss','data','ini','fim','obs','matC','matG'].forEach(id=>$('#'+id).value=''); Object.keys(touched).forEach(k=>delete touched[k]);
   paint($('#servChips'),''); renderEx();
   document.querySelectorAll('.err.on').forEach(e=>e.classList.remove('on')); document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
   $('#result').style.display='none'; render(); window.scrollTo(0,0);

@@ -45,6 +45,7 @@
   .chk{display:flex;gap:10px;align-items:center;font-weight:500;color:var(--ink);font-size:14.5px;margin:12px 0 0}
   .chk input{width:22px;height:22px;flex:none}
   .ex input.x{width:64px;display:inline-block;padding:4px 6px;font-size:16px;font-weight:700;text-align:center;border-radius:6px;margin:0 2px}
+  .ex input.x.t{display:block;width:100%;margin:6px 0 2px;text-align:left;font-weight:500}
   .row3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}
   .hint{font-size:12.5px;color:var(--mut);margin-top:5px}
   .bad{border-color:var(--err)!important}
@@ -73,6 +74,24 @@
   pre#msgOut{white-space:pre-wrap;background:#f5f8f6;border:1px solid #cfe3d6;border-radius:8px;padding:10px;font:14px/1.4 Roboto,Arial,sans-serif;margin:8px 0 0}
   #prog{display:none;text-align:center;color:var(--azul2);font-weight:600;margin-top:10px}
   #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17212c;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;display:none;z-index:20;max-width:92vw;text-align:center}
+  /* cantinho da recomposição pendente */
+  .card.pend{padding:0;overflow:hidden;border-style:dashed;border-color:#d9c08f}
+  .pendTg{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:13px 14px;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+  .pendTg .ico{flex:none;width:36px;height:36px;border-radius:50%;background:#fff4e0;color:var(--warn);display:grid;place-items:center;font-size:18px;font-weight:700}
+  .pendTg .pt{flex:1}
+  .pendTg .pt b{display:block;font-size:15.5px}
+  .pendTg .pt small{display:block;font-size:13px;color:var(--mut);line-height:1.3}
+  .sw{flex:none;width:48px;height:28px;border-radius:14px;background:#c3cdd8;position:relative;transition:background .15s}
+  .sw::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+  .card.pend.on{border:2px solid #e0a43a;background:#fffaf0}
+  .pend.on .sw{background:#d98a00}
+  .pend.on .sw::after{left:23px}
+  .pend.on .ico{background:var(--warn);color:#fff}
+  #pendBox{padding:0 14px 14px}
+  #pendBox .lbl{margin-top:2px}
+  .pend .chip.on{background:var(--warn);border-color:var(--warn);color:#fff}
+  .pendPrev{margin-top:10px;font-size:12.5px;color:var(--mut);background:#fff;border:1px solid #f0d29a;border-radius:8px;padding:8px 10px}
+  .pendPrev b{display:block;color:var(--ink);font-size:14.5px;margin-top:2px}
   .foot{font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
 </style>
 </head>
@@ -129,6 +148,20 @@
       <textarea id="matG" class="mat" placeholder="Material da Global, um por linha"></textarea>
       <div class="hint">Coloque cada material no campo de quem forneceu. Deixe em branco o que não usou.</div>
       <div class="err soft" id="e-mat">Nenhum material informado. Se não usou material, toque em <b>Gerar</b> de novo para confirmar.</div>
+    </div>
+
+    <div class="card pend" id="pendCard">
+      <button type="button" class="pendTg" id="pendTg" aria-pressed="false" aria-controls="pendBox">
+        <span class="ico">!</span>
+        <span class="pt"><b>Recomposição pendente</b><small>Ligue se não foi possível fazer a recomposição</small></span>
+        <span class="sw" aria-hidden="true"></span>
+      </button>
+      <div id="pendBox" hidden>
+        <span class="lbl">Motivo</span>
+        <div class="chips two" id="pendChips"><button type="button" class="chip on" data-v="umido">Terreno úmido</button><button type="button" class="chip" data-v="outro">Outro motivo</button></div>
+        <input id="pendOutro" autocomplete="off" placeholder="Ex.: trânsito intenso no local" style="display:none;margin-top:8px">
+        <div class="pendPrev">Vai em negrito na mensagem:<b id="pendTxt"></b></div>
+      </div>
     </div>
 
     <button type="submit" class="btn primary" id="btnGen" style="min-height:56px;font-size:17px">Gerar relatório e mensagem</button>
@@ -555,16 +588,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 const GRUPOS=[['Crescimento Vegetativo',['3100','3140','3170']],['Manutenção',['3300','3400','3600','3700','3800','3880','3900']],['Supressão e religação',['5430','5490']]];
 const CODIGOS=GRUPOS.flatMap(g=>g[1]);
 const EQUIPES=['Benedicto e Thainan','Lauro e Juliano','Itamar e Carlos','Francisco e Vardelei','Cícero e Gildeon','Adailton e Rogério','Maurício e Robson','Edimar e Robson'];
-// X = campo que o bombeiro digita · {P},{S},{V} = escolha entre os botões de ESCOLHAS
+// X = campo que o bombeiro digita · {T} = texto livre (campo largo) · {P},{S},{V} = escolha entre os botões de ESCOLHAS
 // Cada opção é um texto ou {t:texto, g:grupo, pre:true (já vem marcada), baixa:{escolha:código}}.
 // Opções de grupos em CONFLITO não podem ficar marcadas juntas (marcar uma desmarca a outra).
 const ESCOLHAS={P:['pelo CLIENTE','pela CESAN'],S:['RAMAL','CAVALETE'],V:['no CAVALETE','no RAMAL','na REDE']};
-const CONFLITO={elim:['semvaz'],semvaz:['elim'],falta:['semfalta'],semfalta:['falta'],lig:['lig'],rel:['rel']};
+const CONFLITO={elim:['semvaz'],semvaz:['elim'],falta:['semfalta'],semfalta:['falta'],lig:['lig'],rel:['rel'],recomp:['recomp']};
 const EXEC_PADRAO=[
   {t:'Eliminado vazamento no ramal de água.',g:'elim'},
   {t:'Eliminado vazamento na rede DN X.',g:'elim'},
   'Realizada verificação de abastecimento: Abastecimento normal.',
-  'Realizada recomposição do tipo bloket.',
+  {t:'Realizada recomposição do tipo bloket.',g:'recomp'},
   'Realizada descarga na rede DN X, X minutos.',
   'Realizado descarga no cavalete, X minutos.',
   {t:"Falta d'água devido a fechamento de registro para reparo de vazamento.",g:'falta'},
@@ -584,12 +617,19 @@ const EXEC_COD={
   '3140':[],  // texto livre
   '5430':['Realizada supressão no {S} com bucha de supressão.'],
   '5490':[{t:'Escavada vala próximo ao cavalete desativado. Localizado ramal de espera e realizada religação de água.',g:'rel'},
-          {t:'Escavada vala próximo ao cavalete desativado. Ramal de espera não localizado.',g:'rel'}]
+          {t:'Escavada vala próximo ao cavalete desativado. Ramal de espera não localizado.',g:'rel'}],
+  // 3900 = só recomposição; cada tipo leva o seu código de baixa na linha "Baixa:"
+  '3900':[{t:'Realizada recomposição de bloco de concreto sextavado.',g:'recomp',baixa:'3902'},
+          {t:'Realizada recomposição asfáltica.',g:'recomp',baixa:'3901'},
+          {t:'Realizada recomposição de paralelepípedo.',g:'recomp',baixa:'3903'},
+          {t:'Realizada recomposição de calçada.',g:'recomp',baixa:'3908'},
+          {t:'Realizada outro tipo de recomposição: {T}.',g:'recomp'}]  // {T} = texto livre do bombeiro; sem "Baixa:", o programador escolhe
 };
 const DICA_COD={
   '3100':'Se a ligação foi feita no ramal de espera, marque a 2ª opção (não pede metros de ramal).',
   '3170':'Se o deslocamento foi feito no ramal de espera, marque a 2ª opção (não pede metros de ramal).',
-  '5490':'Marque se o ramal de espera foi achado ou não.'
+  '5490':'Marque se o ramal de espera foi achado ou não.',
+  '3900':'Marque o tipo de recomposição feita. Se for outro tipo, marque a última e descreva. Se não deu para fazer, ligue "Recomposição pendente" abaixo.'
 };
 const opt=o=>typeof o==='string'?{t:o}:o;
 const $=s=>document.querySelector(s);
@@ -634,8 +674,10 @@ function renderEx(){
   const h=!st.serv?'Escolha o código do serviço (passo 1) para ver as opções.':livre?`No ${st.serv} o texto da baixa é livre: descreva abaixo o que foi feito.`:(DICA_COD[st.serv]||'');
   $('#exHint').textContent=h; $('#exHint').style.display=h?'block':'none';
   $('#exList').innerHTML=!st.serv?'':L.map((o,i)=>{let tk='';
-    const html=opt(o).t.split(/(\bX\b|\{[A-Z]\})/).map(p=>{
+    const html=opt(o).t.split(/(\bX\b|\{[A-Z]\})/).map((p,j,ps)=>{
+      if(ps[j-1]==='{T}'&&/^[.\s]*$/.test(p)) return ''; // o ponto final do texto livre só entra na mensagem
       if(p==='X') return '<input class="x" inputmode="decimal" aria-label="preencher">';
+      if(p==='{T}') return '<input class="x t" autocomplete="off" placeholder="Descreva a recomposição (ex.: piso cerâmico)" aria-label="descrever">';
       const m=p.match(/^\{([A-Z])\}$/);
       if(m){tk=m[1];return `<span class="seg">${ESCOLHAS[tk].map((v,k)=>`<button type="button" data-p="${k}">${esc(v)}</button>`).join('')}</span>`;}
       return esc(p);}).join('');
@@ -651,6 +693,7 @@ function setEx(row,on){
       if(r===row||!bloq.includes(opt(execList()[+r.dataset.i]).g)) return;
       if(row.dataset.p===undefined&&r.dataset.p!==undefined&&r.dataset.tk===row.dataset.tk) pickSeg(row,r.dataset.p); // leva junto a escolha (ex.: padrão CLIENTE/CESAN)
       r.classList.remove('on'); r.querySelectorAll('.bad').forEach(b=>b.classList.remove('bad')); st.ex=st.ex.filter(x=>x!==+r.dataset.i);});}
+  if(on&&pend.on&&opt(execList()[i]).g==='recomp'){setPend(false);toast('Recomposição pendente desligada.');}
   row.classList.toggle('on',on);st.ex=st.ex.filter(x=>x!==i);if(on)st.ex.push(i);$('#e-ex').classList.remove('on');}
 $('#exList').addEventListener('click',e=>{const row=e.target.closest('.ex');if(!row)return;
   const sb=e.target.closest('.seg button');
@@ -660,16 +703,38 @@ $('#exList').addEventListener('click',e=>{const row=e.target.closest('.ex');if(!
   if(on){const x=row.querySelector('input.x');if(x&&!x.value)x.focus();}});
 $('#exList').addEventListener('input',e=>{if(e.target.matches('input.x')){setEx(e.target.closest('.ex'),true);e.target.classList.remove('bad');$('#e-exX').classList.remove('on');}});
 function exText(i){const row=document.querySelector(`.ex[data-i="${i}"]`);const xs=[...row.querySelectorAll('input.x')].map(x=>x.value.trim());let k=0;
-  return opt(execList()[i]).t.replace(/\bX\b|\{([A-Z])\}/g,(m,tk)=>tk?ESCOLHAS[tk][+row.dataset.p]:xs[k++]);}
-// código de baixa que vai na linha "Baixa:" (hoje só "Não havia vazamento" nas SS 3300/3400/3600)
+  return opt(execList()[i]).t.replace(/\bX\b|\{([A-Z])\}/g,(m,tk)=>tk==='T'?xs[k++].replace(/[.;,]+$/,''):tk?ESCOLHAS[tk][+row.dataset.p]:xs[k++]);}
+// código de baixa que vai na linha "Baixa:" ("Não havia vazamento" nas SS 3300/3400/3600 e o tipo de recomposição na 3900)
 function baixaCod(){
-  if(!BAIXA_SEMVAZ.includes(st.serv)) return '';
   for(const i of st.ex){const o=opt(execList()[i]);if(!o.baixa) continue;
+    if(typeof o.baixa==='string') return o.baixa;
+    if(!BAIXA_SEMVAZ.includes(st.serv)) continue;
     const row=document.querySelector(`.ex[data-i="${i}"]`);const v=ESCOLHAS[row.dataset.tk]?.[+row.dataset.p];
     if(v&&o.baixa[v]) return o.baixa[v];}
   return '';
 }
 ['#matC','#matG'].forEach(id=>$(id).addEventListener('input',()=>{st.matOk=false;$('#e-mat').classList.remove('on');}));
+
+/* ---------- recomposição pendente ---------- */
+const pend={on:false,mot:'umido'};
+function pendFrase(){const o=$('#pendOutro').value.trim().replace(/[.;,]+$/,'');
+  return 'Não foi possível realizar a recomposição'+(pend.mot==='umido'?' devido a terreno úmido':o?': '+o:'')+'.';}
+function pendPrev(){$('#pendTxt').textContent=pendFrase();}
+function setPend(on){
+  pend.on=on; $('#pendCard').classList.toggle('on',on); $('#pendTg').setAttribute('aria-pressed',String(on)); $('#pendBox').hidden=!on;
+  if(on){ // não dá para ter "Realizada recomposição" e "recomposição pendente" juntos
+    let n=0; document.querySelectorAll('.ex.on').forEach(r=>{if(opt(execList()[+r.dataset.i]).g!=='recomp') return;
+      r.classList.remove('on'); st.ex=st.ex.filter(x=>x!==+r.dataset.i); n++;});
+    if(n) toast('Desmarquei a recomposição realizada.');
+    $('#e-ex').classList.remove('on');
+  }
+  pendPrev();
+}
+function setMot(v){pend.mot=v;paint($('#pendChips'),v);const inp=$('#pendOutro');inp.style.display=v==='outro'?'block':'none';if(v==='outro')inp.focus();pendPrev();}
+$('#pendTg').onclick=()=>setPend(!pend.on);
+$('#pendChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)setMot(b.dataset.v);});
+$('#pendOutro').addEventListener('input',pendPrev);
+pendPrev();
 
 /* ---------- SS ---------- */
 function fmtSS(v){
@@ -765,7 +830,7 @@ function check(){
   set('eq',null,!st.eq);
   set('ph',null,!st.photos.length);
   const i=$('#ini').value,f=$('#fim').value; set('hor',null,!i||!f||!$('#data').value||f<i);
-  set('ex',null,!st.ex.length&&!$('#obs').value.trim());
+  set('ex',null,!st.ex.length&&!$('#obs').value.trim()&&!pend.on);
   let blank=false; st.ex.forEach(n=>{const row=document.querySelector(`.ex[data-i="${n}"]`);
     row.querySelectorAll('input.x').forEach(x=>{const b=!x.value.trim();x.classList.toggle('bad',b);if(b)blank=true;});
     const sg=row.querySelector('.seg'); if(sg){const b=row.dataset.p===undefined;sg.classList.toggle('bad',b);if(b)blank=true;}});
@@ -788,6 +853,7 @@ function buildMsg(x){
   L.push(`Material CESAN: ${mc.length?mc.join('; '):'não utilizado'}`);
   L.push(`Material Global: ${mg.length?mg.join('; '):'não utilizado'}`);
   L.push(`Equipe: ${x.eq}`,`Fotos: ${x.n} (relatório em PDF)`);
+  if(x.pend) L.push(`⚠️ *${x.pend}*`); // negrito no WhatsApp; fica por último para não entrar no texto da baixa
   return L.join('\n');
 }
 
@@ -808,6 +874,8 @@ $('#f').addEventListener('submit',async e=>{
   e.preventDefault(); if(!check()) return;
   const x={ss:fmtSS($('#ss').value),serv:st.serv,eq:st.eq,data:$('#data').value,ini:$('#ini').value,fim:$('#fim').value,
     exec:[...st.ex].sort((a,b)=>a-b).map(exText).join(' '),obs:$('#obs').value.trim().replace(/\s*\n+\s*/g,' '),matC:$('#matC').value.trim(),matG:$('#matG').value.trim(),n:st.photos.length,baixa:baixaCod()};
+  x.pend=pend.on?pendFrase():'';
+  if(x.pend&&!x.exec&&!x.obs) x.exec=x.pend; // só a recomposição pendente marcada
   x.mat=[x.matC,x.matG].filter(Boolean).join('\n'); // total, para quem ainda lê o campo antigo
   $('#ss').value=x.ss;
   const btn=$('#btnGen'),pr=$('#prog'); btn.disabled=true; pr.style.display='block';
@@ -848,6 +916,7 @@ $('#btnNew').onclick=()=>{
   st.photos.forEach(p=>URL.revokeObjectURL(p.url)); st.photos=[]; st.manual=false; st.pdf=null; st.serv=''; st.ex=[]; st.matOk=false;
   ['ss','data','ini','fim','obs','matC','matG'].forEach(id=>$('#'+id).value=''); Object.keys(touched).forEach(k=>delete touched[k]);
   paint($('#servChips'),''); renderEx();
+  $('#pendOutro').value=''; setMot('umido'); setPend(false);
   document.querySelectorAll('.err.on').forEach(e=>e.classList.remove('on')); document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
   $('#result').style.display='none'; render(); window.scrollTo(0,0);
 };

@@ -895,7 +895,7 @@ $('#f').addEventListener('submit',async e=>{
     $('#resInfo').textContent=`${st.name} · ${x.n} foto(s) · ${(st.pdf.size/1048576).toFixed(1).replace('.',',')} MB`;
     setupShare();
     $('#result').style.display='block'; $('#result').scrollIntoView({behavior:'smooth'});
-    window.__done=true;
+    window.__done=true; try{window.__painelSS&&window.__painelSS(x,st.pdf,st.msg,st.name);}catch(_){}
   }catch(err){console.error(err);toast('Não consegui gerar o relatório. Tente com menos fotos ou feche outros apps.',5000);}
   finally{btn.disabled=false;pr.style.display='none';}
 });
@@ -922,6 +922,42 @@ $('#btnNew').onclick=()=>{
 };
 render();
 }
+</script>
+<script>
+/* Cópia do relatório para o painel. Roda em segundo plano e nunca atrapalha o envio pelo WhatsApp:
+   se não houver sinal, o PDF fica guardado no celular e vai quando a ferramenta for aberta de novo. */
+(function(){
+  var URL_PAINEL='https://script.google.com/macros/s/AKfycbxFg5U1Sbrjaq5yf8xNhyONIVE3D90-Ce2opsuQhMm_vnfjCgjq7WWqOsQLf-g5rSXXuA/exec', CHAVE='versys650slktio12';
+  if(!/^https:\/\/script\.google/.test(URL_PAINEL)||!window.indexedDB) return;
+  var DB='painelSS', LOJA='pendentes', SEMANA=7*864e5, enviando=false;
+  function abrir(){return new Promise(function(ok,no){var r=indexedDB.open(DB,1);r.onupgradeneeded=function(){r.result.createObjectStore(LOJA,{keyPath:'ss'});};r.onsuccess=function(){ok(r.result);};r.onerror=function(){no(r.error);};});}
+  function tx(modo,fn){return abrir().then(function(db){return new Promise(function(ok,no){var t=db.transaction(LOJA,modo),q=fn(t.objectStore(LOJA)),res;if(q)q.onsuccess=function(){res=q.result;};t.oncomplete=function(){db.close();ok(res);};t.onerror=function(){db.close();no(t.error);};});});}
+  function b64(blob){return new Promise(function(ok,no){var f=new FileReader();f.onload=function(){ok(String(f.result).split(',')[1]);};f.onerror=function(){no(f.error);};f.readAsDataURL(blob);});}
+  function mandar(it){
+    return b64(it.pdf).then(function(d){return fetch(URL_PAINEL,{method:'POST',body:JSON.stringify({a:'relatorio',k:CHAVE,ss:it.ss,x:it.x,msg:it.msg,nome:it.nome,pdf:d})});})
+      .then(function(r){return r.json();})
+      .then(function(j){if(!j.ok&&!/chave|inv[aá]lid|grande/i.test(j.erro||''))throw new Error(j.erro||'erro');return j;});
+  }
+  function esvaziar(){
+    if(enviando||navigator.onLine===false)return;
+    enviando=true;
+    tx('readonly',function(s){return s.getAll();}).then(function(lista){
+      return (lista||[]).reduce(function(p,it){return p.then(function(){
+        if(Date.now()-it.t>SEMANA)return tx('readwrite',function(s){s.delete(it.ss);});
+        return mandar(it).then(function(){return tx('readwrite',function(s){s.delete(it.ss);});}).catch(function(){});
+      });},Promise.resolve());
+    }).catch(function(){}).then(function(){enviando=false;});
+  }
+  window.__painelSS=function(x,pdf,msg,nome){
+    if(!pdf||!x||!x.ss)return;
+    var it={ss:x.ss,x:x,msg:msg||'',nome:nome||'',pdf:pdf,t:Date.now()};
+    tx('readwrite',function(s){s.put(it);}).then(esvaziar).catch(function(){mandar(it).catch(function(){});});
+  };
+  window.addEventListener('online',esvaziar);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)esvaziar();});
+  setInterval(esvaziar,120000);
+  esvaziar();
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f6f8b">
+<title>Lote de SS</title>
+<style>
+  :root { --azul:#1f6f8b; --verde:#1a7f37; --fundo:#f2f4f6; --linha:#d7dde3; --mut:#5b6673; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui, "Segoe UI", Roboto, Arial, sans-serif; background:var(--fundo); color:#15191d; }
+  header { background:var(--azul); color:#fff; padding:14px 16px 12px; position:sticky; top:0; z-index:5; box-shadow:0 2px 6px rgba(0,0,0,.15); }
+  header h1 { font-size:19px; margin:0; }
+  header .sub { font-size:13px; opacity:.92; margin-top:2px; }
+  .prog { height:8px; background:rgba(255,255,255,.3); border-radius:4px; margin-top:9px; overflow:hidden; }
+  .prog i { display:block; height:100%; width:0; background:#7ee2a8; transition:width .3s; }
+  .barra { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 16px 0; font-size:14px; color:var(--mut); }
+  .barra label { display:flex; align-items:center; gap:6px; }
+  main { padding:4px 12px 48px; max-width:640px; margin:0 auto; }
+  .aviso { margin:10px 0; padding:10px 12px; border-radius:8px; background:#fff8e6; border:1px solid #f2d79b; font-size:14px; }
+  .aviso.erro { background:#fdecec; border-color:#f1b0ac; }
+  .card { background:#fff; border:1px solid var(--linha); border-radius:12px; margin:10px 0; padding:14px; display:flex; gap:12px; }
+  .card.feita { background:#f3faf5; border-color:#a9d8b8; }
+  .card.feita .end, .card.feita .num b { text-decoration:line-through; text-decoration-thickness:2px; color:#4a6a55; }
+  .marca { flex:none; width:46px; height:46px; border-radius:50%; border:3px solid #9aa6b2; background:#fff; color:#fff; font-size:26px; line-height:40px; text-align:center; cursor:pointer; padding:0; }
+  .card.feita .marca { background:var(--verde); border-color:var(--verde); }
+  .marca:disabled { opacity:.5; cursor:default; }
+  .corpo { flex:1; min-width:0; }
+  .num b { font-size:23px; letter-spacing:.5px; }
+  .num small { font-size:12px; color:var(--mut); margin-left:6px; }
+  .end { font-size:17px; font-weight:600; margin-top:2px; overflow-wrap:anywhere; }
+  .loc { color:var(--mut); font-size:14px; }
+  .ref { font-size:15px; margin-top:6px; overflow-wrap:anywhere; }
+  .ref a { color:var(--azul); }
+  .info { font-size:14px; color:#333; margin-top:6px; overflow-wrap:anywhere; }
+  .acoes { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .acoes a { font-size:15px; text-decoration:none; border:1px solid var(--linha); border-radius:9px; padding:9px 13px; color:var(--azul); background:#fff; font-weight:600; }
+  .acoes a.baixa { background:var(--azul); border-color:var(--azul); color:#fff; }
+  .card.feita .acoes a.baixa { background:var(--verde); border-color:var(--verde); }
+  .selo { display:inline-block; font-size:13px; font-weight:600; border-radius:10px; padding:2px 9px; margin-top:8px; }
+  .selo.ok { background:#dff3e5; color:var(--verde); }
+  .selo.esp { background:#eef1f4; color:var(--mut); }
+  .selo.pend { background:#fff3d6; color:#7a5b00; }
+  .vazio { text-align:center; color:var(--mut); padding:30px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="tit">Lote de SS</h1>
+  <div class="sub" id="sub">Carregando…</div>
+  <div class="prog"><i id="barraProg"></i></div>
+</header>
+<div class="barra"><span id="conta"></span><label><input type="checkbox" id="esconder"> Esconder as feitas</label></div>
+<main>
+  <div id="avisos"></div>
+  <div id="lista"></div>
+</main>
+
+<script>
+/* ===== configuração (uma vez, ao subir no GitHub) ===== */
+var API = 'https://script.google.com/macros/s/AKfycbxFg5U1Sbrjaq5yf8xNhyONIVE3D90-Ce2opsuQhMm_vnfjCgjq7WWqOsQLf-g5rSXXuA/exec';   // endereço /exec da planilha espelho (o mesmo do painel)
+var BAIXA = 'index.html';     // site de baixa, na mesma pasta desta página
+
+/* lote.html?l=<id>.<token>   ·   lote.html?demo (exemplo, sem internet)   ·   &u=<endereço /exec> (teste) */
+var Q = new URLSearchParams(location.search), PAR = (Q.get('l') || '').split('.'), ID = PAR[0] || '', TK = PAR[1] || '';
+if (Q.get('u')) API = Q.get('u');
+var DEMO = Q.has('demo') || !ID;
+var LS = 'lote_' + (DEMO ? 'demo' : ID);
+var lote = null, pend = {}, esc = !1;
+
+function $(id) { return document.getElementById(id); }
+function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function dig(ss) { return String(ss).replace(/\D/g, ''); }
+function meio(ss) { var m = /-(\d{6})-/.exec(ss); return m ? m[1] : ss; }
+function z(v) { return ('0' + v).slice(-2); }
+function hora(ms) { var d = new Date(ms); return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+function unico(a) { return a.filter(function (x, i) { return x && a.map(function (y) { return String(y).toLowerCase(); }).indexOf(String(x).toLowerCase()) === i; }); }
+function guarda() { try { localStorage.setItem(LS, JSON.stringify({ lote: lote, pend: pend })); } catch (e) {} }
+function lido() { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } }
+function aviso(txt, erro) { $('avisos').innerHTML = txt ? '<div class="aviso' + (erro ? ' erro' : '') + '">' + txt + '</div>' : ''; }
+/* telefone escrito na referência vira link (o texto já vem escapado) */
+function fones(t) { return t.replace(/\(?\b(\d{2})\)?\s*(9?\d{4})[-.\s]?(\d{4})\b/g, function (m, d, a, b) { return '<a href="tel:+55' + d + a + b + '">' + m + '</a>'; }); }
+
+/* ===== exemplo (?demo) ===== */
+function loteDemo() {
+  var it = [
+    { ss: '12/26-051505-01', end: 'RUA PROJETADA A, 0', bai: 'CENTRO', loc: 'ITAÚNAS', ref: 'Registro de descarga em frente à escola municipal', info: 'DESCARGA DE REDE PROGRAMADA', serv: '3700 - SERVIÇOS DIVERS. MANUT. ÁGUA' },
+    { ss: '12/26-051499-01', end: 'AVENIDA BEIRA RIO, 120', bai: 'CENTRO', loc: 'ITAÚNAS', ref: 'Final da rede, perto da ponte. Morador (27) 99999-0000', info: '', serv: '3700 - SERVIÇOS DIVERS. MANUT. ÁGUA' },
+    { ss: '12/26-051705-01', end: 'RUA DAS DUNAS, 45', bai: 'VILA NOVA', loc: 'ITAÚNAS', ref: 'Esquina com a Rua do Forró', info: '', serv: '3700 - SERVIÇOS DIVERS. MANUT. ÁGUA' },
+    { ss: '12/26-051697-01', end: 'RUA DO PORTO, 0', bai: 'VILA NOVA', loc: 'ITAÚNAS', ref: '', info: '', serv: '3700 - SERVIÇOS DIVERS. MANUT. ÁGUA' }
+  ];
+  return { ok: 1, id: 'DEMO', dupla: 'Francisco / Lauro', titulo: 'Descargas (exemplo)', criado: Date.now() - 3 * 36e5, estado: 'ABERTO', itens: it,
+    feitas: { '12/26-051499-01': { em: Date.now() - 36e5 } }, baixas: { '12/26-051499-01': Date.now() - 30 * 6e4 } };
+}
+
+/* ===== desenho ===== */
+function desenha() {
+  if (!lote) return;
+  var its = lote.itens || [], baixas = lote.baixas || {}, feitas = {};
+  // baixa enviada também conta como feita (o relatório pode ter chegado antes do lote)
+  its.forEach(function (x) { var f = (lote.feitas || {})[x.ss] || (baixas[x.ss] ? { em: baixas[x.ss] } : null); if (f) feitas[x.ss] = f; });
+  var n = its.length, nf = its.filter(function (x) { return feitas[x.ss]; }).length;
+  var fechado = lote.estado === 'ENCERRADO';
+  $('tit').textContent = (lote.titulo || 'Lote de SS') + (lote.dupla ? ' – ' + lote.dupla : '');
+  $('sub').textContent = (lote.criado ? 'Enviado em ' + hora(lote.criado) + ' · ' : '') + n + ' SS' + (DEMO ? ' · EXEMPLO' : '');
+  $('barraProg').style.width = (n ? Math.round(100 * nf / n) : 0) + '%';
+  $('conta').innerHTML = '<b>' + nf + '</b> de ' + n + ' feitas';
+  document.title = nf + '/' + n + ' · ' + (lote.titulo || 'Lote de SS');
+  var mostra = its.filter(function (x) { return !(esc && feitas[x.ss]); });
+  $('lista').innerHTML = mostra.length ? mostra.map(function (x) {
+    var f = feitas[x.ss], b = baixas[x.ss], p = pend[x.ss];
+    var lugar = unico([x.bai, x.loc]).join(' – ');
+    var mapa = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(unico([x.end, x.bai, x.loc]).join(', ') + ', ES');
+    var serv = (String(x.serv || '').match(/^\d{4}/) || ['3700'])[0];
+    var lnkBaixa = BAIXA + '?ss=' + dig(x.ss) + '&serv=' + serv + (DEMO ? '' : '&lote=' + encodeURIComponent(ID + '.' + TK));
+    var selo = b ? '<span class="selo ok">✔ Baixa enviada ' + hora(b) + '</span>'
+      : p ? '<span class="selo pend">⏳ ' + (p.feita ? 'Marcada' : 'Desmarcada') + ', esperando internet para salvar</span>'
+      : f ? '<span class="selo esp">Feita ' + hora(f.em) + ' · falta dar a baixa</span>' : '';
+    return '<div class="card' + (f ? ' feita' : '') + '" data-ss="' + h(x.ss) + '">' +
+      '<button class="marca" aria-label="' + (f ? 'Desmarcar' : 'Marcar como feita') + '"' + (fechado || b ? ' disabled' : '') + '>' + (f ? '✓' : '') + '</button>' +
+      '<div class="corpo"><div class="num"><b>' + h(meio(x.ss)) + '</b><small>' + h(x.ss) + '</small></div>' +
+      '<div class="end">' + h(x.end || 'Endereço não informado') + '</div>' + (lugar ? '<div class="loc">' + h(lugar) + '</div>' : '') +
+      (x.ref ? '<div class="ref">📍 ' + fones(h(x.ref)) + '</div>' : '') + (x.info ? '<div class="info">' + h(x.info) + '</div>' : '') +
+      selo +
+      '<div class="acoes">' + (b ? '' : '<a class="baixa" href="' + h(lnkBaixa) + '">📝 Dar baixa</a>') + '<a href="' + h(mapa) + '" target="_blank" rel="noopener">🗺 Mapa</a></div>' +
+      '</div></div>';
+  }).join('') : '<div class="vazio">' + (n ? 'Todas feitas. Bom trabalho! 👏' : 'Lote vazio.') + '</div>';
+  if (fechado) aviso('Este lote foi <b>encerrado</b> pelo programador. Só dá para consultar.');
+}
+
+/* ===== servidor ===== */
+function configurado() { return /^https:\/\/script\.google(usercontent)?\.com\//.test(API); }
+function carregar() {
+  if (DEMO) { var c = lido(); lote = (c && c.lote) || loteDemo(); pend = {}; desenha(); if (!ID) aviso('Página de <b>exemplo</b>: o link de verdade vem do programador, com o lote no endereço.'); return Promise.resolve(); }
+  if (!configurado()) { aviso('Página sem o endereço da planilha (API). Avise o programador.', true); return Promise.resolve(); }
+  return fetch(API + '?a=lote&id=' + encodeURIComponent(ID) + '&t=' + encodeURIComponent(TK), { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j.ok) { if (!lote) aviso(h(j.erro || 'Não consegui abrir o lote.'), true); return; }
+      lote = j;
+      Object.keys(pend).forEach(function (ss) { if (pend[ss].feita) lote.feitas[ss] = { em: pend[ss].em }; else delete lote.feitas[ss]; });
+      guarda(); aviso(''); desenha();
+    })
+    .catch(function () { if (lote) { aviso('Sem internet: mostrando a última cópia. As marcações ficam guardadas e vão quando o sinal voltar.'); desenha(); } else aviso('Sem internet e sem cópia guardada. Tente de novo quando tiver sinal.', true); });
+}
+var mandando = false;
+function mandar() {
+  if (DEMO || mandando || !configurado()) return;
+  var fila = Object.keys(pend);
+  if (!fila.length) return;
+  mandando = true;
+  fila.reduce(function (pr, ss) {
+    return pr.then(function () {
+      var p = pend[ss];
+      if (!p) return;
+      return fetch(API, { method: 'POST', body: JSON.stringify({ a: 'loteMarcar', id: ID, t: TK, ss: ss, feita: p.feita, em: p.em }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (pend[ss] !== p) return;               // mudou de novo enquanto ia: manda o novo depois
+          if (j.ok || j.encerrado || /não é deste lote|não encontrado/i.test(j.erro || '')) delete pend[ss];
+          if (j.encerrado && lote) lote.estado = 'ENCERRADO';
+          guarda();
+        });
+    });
+  }, Promise.resolve()).catch(function () {}).then(function () { mandando = false; desenha(); if (Object.keys(pend).length) setTimeout(mandar, 20000); });
+}
+function marcar(ss) {
+  if (!lote || lote.estado === 'ENCERRADO' || (lote.baixas || {})[ss]) return;
+  var f = !!lote.feitas[ss];
+  if (f && !confirm('Desmarcar a SS ' + meio(ss) + '? Ela volta para a lista das que faltam.')) return;
+  if (f) delete lote.feitas[ss]; else lote.feitas[ss] = { em: Date.now() };
+  if (!DEMO) pend[ss] = { feita: !f, em: Date.now() };
+  guarda(); desenha(); mandar();
+}
+
+$('lista').addEventListener('click', function (e) {
+  var card = e.target.closest('.card'); if (!card) return;
+  var ss = card.getAttribute('data-ss');
+  if (e.target.closest('.marca')) return marcar(ss);
+  // dar baixa já conta como feita: risca antes de ir para o site de baixa
+  if (e.target.closest('a.baixa') && lote && !lote.feitas[ss] && lote.estado !== 'ENCERRADO') {
+    lote.feitas[ss] = { em: Date.now() };
+    if (!DEMO) pend[ss] = { feita: true, em: Date.now() };
+    guarda(); mandar();
+  }
+});
+try { esc = localStorage.getItem('lote_esconder') === '1'; } catch (e) {}
+$('esconder').checked = esc;
+$('esconder').onchange = function () { esc = this.checked; try { localStorage.setItem('lote_esconder', esc ? '1' : ''); } catch (e) {} desenha(); };
+
+var c0 = lido();
+if (c0 && c0.lote) { lote = c0.lote; pend = c0.pend || {}; desenha(); }
+carregar().then(mandar);
+window.addEventListener('online', function () { mandar(); carregar(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { mandar(); carregar(); } });
+window.addEventListener('pageshow', function (e) { if (e.persisted) { mandar(); carregar(); } });  // voltou do site de baixa
+setInterval(function () { if (!document.hidden) { mandar(); if (!Object.keys(pend).length) carregar(); } }, 60000);
+</script>
+</body>
+</html>

@@ -959,5 +959,18 @@ render();
   esvaziar();
 })();
 </script>
+  <script>
+/* Botão "voltar à lista" no site de baixa. Cole antes do </body> do index.html do site de baixa.
+   Só aparece quando o bombeiro chegou pela página do lote (lote.html manda &lote=<id>.<token>). */
+(function () {
+  var l = new URLSearchParams(location.search).get('lote');
+  if (!l || !/^[\w-]+\.[\w-]+$/.test(l)) return;
+  var a = document.createElement('a');
+  a.href = 'lote.html?l=' + encodeURIComponent(l);
+  a.textContent = '← Voltar à lista do lote';
+  a.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;background:#1f6f8b;color:#fff;font:600 15px system-ui,Arial,sans-serif;padding:10px 14px;border-radius:22px;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.3)';
+  (document.body || document.documentElement).appendChild(a);
+})();
+</script>
 </body>
 </html>

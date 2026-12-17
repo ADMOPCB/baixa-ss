@@ -927,7 +927,7 @@ render();
 /* Cópia do relatório para o painel. Roda em segundo plano e nunca atrapalha o envio pelo WhatsApp:
    se não houver sinal, o PDF fica guardado no celular e vai quando a ferramenta for aberta de novo. */
 (function(){
-  var URL_PAINEL='https://script.google.com/macros/s/AKfycbxFg5U1Sbrjaq5yf8xNhyONIVE3D90-Ce2opsuQhMm_vnfjCgjq7WWqOsQLf-g5rSXXuA/exec', CHAVE='versys650slktio12';
+  var URL_PAINEL='https://script.google.com/macros/s/AKfycbwCunUVUXZ1vzaW1KMytcakE6N9zi3spXNM0reN5VMqJgVoCP7Ih3eCdaA3iyu_7exM/exec', CHAVE='versys650slktio12';
   if(!/^https:\/\/script\.google/.test(URL_PAINEL)||!window.indexedDB) return;
   var DB='painelSS', LOJA='pendentes', SEMANA=7*864e5, enviando=false;
   function abrir(){return new Promise(function(ok,no){var r=indexedDB.open(DB,1);r.onupgradeneeded=function(){r.result.createObjectStore(LOJA,{keyPath:'ss'});};r.onsuccess=function(){ok(r.result);};r.onerror=function(){no(r.error);};});}

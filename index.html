@@ -92,6 +92,25 @@
   .pend .chip.on{background:var(--warn);border-color:var(--warn);color:#fff}
   .pendPrev{margin-top:10px;font-size:12.5px;color:var(--mut);background:#fff;border:1px solid #f0d29a;border-radius:8px;padding:8px 10px}
   .pendPrev b{display:block;color:var(--ink);font-size:14.5px;margin-top:2px}
+  /* SS em duplicidade: só os dois números, sem o resto do formulário */
+  .dup{border:1.5px dashed #a9bccf;border-radius:10px;margin-top:12px}
+  .dup .pendTg{padding:11px 12px}
+  .dup .ico{background:#e4eef8;color:var(--azul2);font-size:15px}
+  .dup.on{border:2px solid var(--azul2);background:#f3f8fd}
+  .dup.on .sw{background:var(--azul2)}
+  .dup.on .sw::after{left:23px}
+  .dup.on .ico{background:var(--azul2);color:#fff}
+  #dupBox{padding:0 12px 12px}
+  #dupBox label{margin-top:2px}
+  #ssDup{font-size:20px;font-weight:700;letter-spacing:.5px}
+  .dup .pendPrev{border-color:#bcd3ea}
+  .dupHow{font-size:14.5px;line-height:1.45;margin-bottom:14px}
+  .dupHow ol{margin:0;padding-left:20px}
+  .dupHow li{margin:0 0 7px}
+  .dupHow p{margin:10px 0 0;background:#fff4e0;border:1px solid #f0d29a;border-radius:8px;padding:8px 10px}
+  .modoDup .semDup{display:none!important}
+  .modoDup #result{margin-top:12px}
+  .modoDup #resInfo{white-space:pre-line}
   .foot{font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
 </style>
 </head>
@@ -101,9 +120,31 @@
   <form id="f" novalidate>
     <div class="card">
       <h2><span class="n">1</span>Serviço</h2>
-      <label for="ss">Nº da SS</label>
+      <label for="ss" id="ssLbl">Nº da SS</label>
       <input id="ss" inputmode="numeric" autocomplete="off" placeholder="11/26-000000-01">
       <div class="err" id="e-ss">Confira o número da SS (formato 11/26-000000-01).</div>
+      <div class="dup" id="dupCard">
+        <button type="button" class="pendTg" id="dupTg" aria-pressed="false" aria-controls="dupBox">
+          <span class="ico">2×</span>
+          <span class="pt"><b>Esta SS é duplicidade?</b><small>Se o serviço já está em outra SS que vocês têm ou já resolveram, ligue aqui</small></span>
+          <span class="sw" aria-hidden="true"></span>
+        </button>
+        <div id="dupBox" hidden>
+          <div class="dupHow">
+            <ol>
+              <li>Confira o número acima. Ele tem que ser o da SS <b>repetida</b>, a que vai ser rejeitada.</li>
+              <li>Digite abaixo o número da <b>outra SS</b>, a que vocês já têm ou já resolveram.</li>
+              <li>Gere a mensagem e envie no grupo. Não precisa de foto, horário nem material.</li>
+            </ol>
+            <p><b>Atenção:</b> isto não dá baixa na outra SS. Se vocês ainda não deram, façam a baixa normal dela.</p>
+          </div>
+          <label for="ssDup">Nº da outra SS (a que continua valendo)</label>
+          <input id="ssDup" inputmode="numeric" autocomplete="off" placeholder="11/26-000000-01">
+          <div class="err" id="e-dup"></div>
+          <div class="pendPrev">Você vai enviar no grupo:<b id="dupTxt"></b></div>
+        </div>
+      </div>
+      <div class="semDup">
       <span class="lbl">Código</span>
       <div id="servChips"></div>
       <div class="err" id="e-serv">Escolha o código do serviço.</div>
@@ -111,9 +152,10 @@
       <div class="chips two" id="eqChips"></div>
       <input id="eqOutro" autocomplete="off" placeholder="Ex.: Lauro e Carlos" style="display:none;margin-top:8px">
       <div class="err" id="e-eq">Escolha a equipe.</div>
+      </div>
     </div>
 
-    <div class="card">
+    <div class="card semDup">
       <h2><span class="n">2</span>Fotos</h2>
       <input type="file" id="files" accept="image/*" multiple hidden>
       <button type="button" class="btn primary" id="btnAdd" style="margin-top:0">＋ Adicionar fotos</button>
@@ -122,7 +164,7 @@
       <div class="err" id="e-ph">Adicione as fotos do serviço.</div>
     </div>
 
-    <div class="card">
+    <div class="card semDup">
       <h2><span class="n">3</span>Horários</h2>
       <div class="row3">
         <div><label for="data" style="margin-top:0">Data</label><input id="data" type="date"></div>
@@ -133,7 +175,7 @@
       <div class="err" id="e-hor">Informe início e final (o final não pode ser antes do início).</div>
     </div>
 
-    <div class="card">
+    <div class="card semDup">
       <h2><span class="n">4</span>Execução</h2>
       <span class="lbl" id="exLbl">O que foi feito <span style="font-weight:400">(toque para marcar; pode marcar mais de um)</span></span>
       <div class="hint" id="exHint" style="margin:0 0 4px"></div>
@@ -150,7 +192,7 @@
       <div class="err soft" id="e-mat">Nenhum material informado. Se não usou material, toque em <b>Gerar</b> de novo para confirmar.</div>
     </div>
 
-    <div class="card pend" id="pendCard">
+    <div class="card pend semDup" id="pendCard">
       <button type="button" class="pendTg" id="pendTg" aria-pressed="false" aria-controls="pendBox">
         <span class="ico">!</span>
         <span class="pt"><b>Recomposição pendente</b><small>Ligue se não foi possível fazer a recomposição</small></span>
@@ -169,18 +211,18 @@
   </form>
 
   <div class="card" id="result">
-    <h2>✓ Relatório pronto</h2>
+    <h2 id="resTit">✓ Relatório pronto</h2>
     <div id="resInfo" class="hint" style="margin-top:0"></div>
     <pre id="msgOut"></pre>
     <div id="shareBox">
       <button type="button" class="btn wa" id="btnShare1">Enviar no WhatsApp</button>
-      <div class="hint">Envia o PDF com a mensagem. A mensagem também fica copiada: se não aparecer, é só colar.</div>
+      <div class="hint" id="shareHint">Envia o PDF com a mensagem. A mensagem também fica copiada: se não aparecer, é só colar.</div>
     </div>
     <button type="button" class="btn ghost" id="btnDl">Baixar PDF</button>
     <button type="button" class="btn ghost" id="btnCopy">Copiar mensagem</button>
     <button type="button" class="btn" id="btnNew">Nova baixa</button>
   </div>
-  <p class="foot">As fotos são processadas no próprio celular e não são enviadas para nenhum servidor.</p>
+  <p class="foot semDup">As fotos são processadas no próprio celular e não são enviadas para nenhum servidor.</p>
 </main>
 <div id="toast"></div>
 
@@ -742,8 +784,38 @@ function fmtSS(v){
   const d=String(v).replace(/\D/g,''); if(d.length===12) return `${d.slice(0,2)}/${d.slice(2,4)}-${d.slice(4,10)}-${d.slice(10)}`;
   return null;
 }
-$('#ss').addEventListener('input',()=>{const el=$('#ss');const d=el.value.replace(/\D/g,'').slice(0,12);
-  let o=d.slice(0,2); if(d.length>2) o+='/'+d.slice(2,4); if(d.length>4) o+='-'+d.slice(4,10); if(d.length>10) o+='-'+d.slice(10); el.value=o;});
+['#ss','#ssDup'].forEach(id=>$(id).addEventListener('input',()=>{const el=$(id);const d=el.value.replace(/\D/g,'').slice(0,12);
+  let o=d.slice(0,2); if(d.length>2) o+='/'+d.slice(2,4); if(d.length>4) o+='-'+d.slice(4,10); if(d.length>10) o+='-'+d.slice(10); el.value=o;}));
+
+/* ---------- SS em duplicidade ----------
+   Não tem baixa no SISCOM (a SS repetida é rejeitada): sai só a mensagem, sem fotos, sem PDF e sem cópia para o painel. */
+const dup={on:false};
+const dupMsg=(a,b)=>`SS ${a} Duplicidade da SS ${b}`;
+function dupPrev(){$('#dupTxt').textContent=dupMsg($('#ss').value||'…',$('#ssDup').value||'…');}
+function setDup(on){
+  dup.on=on; document.body.classList.toggle('modoDup',on); $('#dupCard').classList.toggle('on',on);
+  $('#dupTg').setAttribute('aria-pressed',String(on)); $('#dupBox').hidden=!on;
+  $('#ssLbl').textContent=on?'Nº da SS repetida (a que vai ser rejeitada)':'Nº da SS';
+  $('#btnGen').textContent=on?'Gerar mensagem de duplicidade':'Gerar relatório e mensagem';
+  document.querySelectorAll('.err.on').forEach(e=>e.classList.remove('on')); document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
+  $('#result').style.display='none'; // o resultado de antes não vale mais
+  dupPrev();
+}
+$('#dupTg').onclick=()=>setDup(!dup.on); // sem abrir o teclado: ele cobriria as instruções
+['#ss','#ssDup'].forEach(id=>$(id).addEventListener('input',()=>{if(!dup.on)return;
+  dupPrev();$('#result').style.display='none';$(id).classList.remove('bad');$(id==='#ss'?'#e-ss':'#e-dup').classList.remove('on');}));
+function gerarDup(){
+  const a=fmtSS($('#ss').value),b=fmtSS($('#ssDup').value),igual=!!a&&a===b;
+  $('#e-ss').classList.toggle('on',!a);$('#ss').classList.toggle('bad',!a);
+  $('#e-dup').textContent=igual?'Você colocou o mesmo número nos dois campos. Digite aqui o da outra SS.':'Digite o número completo da outra SS (formato 11/26-000000-01).';
+  $('#e-dup').classList.toggle('on',!b||igual);$('#ssDup').classList.toggle('bad',!b||igual);
+  if(!a||!b||igual){(a?$('#ssDup'):$('#ss')).focus();return;}
+  st.pdf=null;st.name='';st.msg=dupMsg(a,b);
+  $('#msgOut').textContent=st.msg;
+  $('#resInfo').textContent=`Confira antes de enviar:\nVai ser rejeitada: ${a}\nContinua valendo: ${b}\nSe você trocou os números, corrija lá em cima.`;
+  setupShare();
+  $('#result').style.display='block';$('#result').scrollIntoView({behavior:'smooth'});
+}
 // pré-preenchimento pelo link: ...?ss=11/26-078172-01&serv=3600
 function fromLink(){const q=new URLSearchParams(location.search||location.hash.replace(/^#/,''));
   const ss=q.get('ss'); if(ss){const f=fmtSS(ss); if(f) $('#ss').value=f;}
@@ -871,7 +943,7 @@ function header(doc,ss){
 function place(doc,im){const X=21,Y=133,AW=553,AH=841.89-Y-18;const k=Math.min(AW/im.w,AH/im.h),w=im.w*k,h=im.h*k;doc.addImage(im.d,'JPEG',X+(AW-w)/2,Y,w,h);}
 
 $('#f').addEventListener('submit',async e=>{
-  e.preventDefault(); if(!check()) return;
+  e.preventDefault(); if(dup.on){gerarDup();return;} if(!check()) return;
   const x={ss:fmtSS($('#ss').value),serv:st.serv,eq:st.eq,data:$('#data').value,ini:$('#ini').value,fim:$('#fim').value,
     exec:[...st.ex].sort((a,b)=>a-b).map(exText).join(' '),obs:$('#obs').value.trim().replace(/\s*\n+\s*/g,' '),matC:$('#matC').value.trim(),matG:$('#matG').value.trim(),n:st.photos.length,baixa:baixaCod()};
   x.pend=pend.on?pendFrase():'';
@@ -904,17 +976,25 @@ $('#f').addEventListener('submit',async e=>{
 async function copyMsg(){try{await navigator.clipboard.writeText(st.msg);return true;}catch(e){const t=document.createElement('textarea');t.value=st.msg;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}t.remove();return ok;}}
 function download(){const a=document.createElement('a');a.href=URL.createObjectURL(st.pdf);a.download=st.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
 // Um envio = um arquivo + mensagem (com dois arquivos o WhatsApp descarta os arquivos).
-function setupShare(){const b=$('#btnShare1');$('#shareBox').style.display=(st.pdf&&navigator.canShare&&navigator.canShare({files:[st.pdf]}))?'block':'none';b.classList.remove('done');b.textContent='Enviar no WhatsApp';}
+const SHARE_HINT=$('#shareHint').textContent;
+function setupShare(){const b=$('#btnShare1');
+  $('#shareBox').style.display=(dup.on?navigator.share:(st.pdf&&navigator.canShare&&navigator.canShare({files:[st.pdf]})))?'block':'none';
+  $('#resTit').textContent=dup.on?'✓ Mensagem pronta':'✓ Relatório pronto';
+  $('#shareHint').textContent=dup.on?'Toque e escolha o grupo das baixas. Vai só a mensagem, sem PDF. Se ela não aparecer, é só colar: já está copiada.':SHARE_HINT;
+  $('#btnDl').style.display=dup.on?'none':'';
+  b.classList.remove('done');b.textContent='Enviar no WhatsApp';}
 $('#btnShare1').onclick=async()=>{
   const copied=await copyMsg();
-  try{await navigator.share({files:[st.pdf],text:st.msg});const b=$('#btnShare1');b.classList.add('done');b.textContent='✓ Enviado';}
-  catch(e){if(e&&e.name==='AbortError')return;download();toast('Não deu para enviar direto: o PDF foi baixado'+(copied?' e a mensagem copiada.':'.'),4500);}
+  try{await navigator.share(dup.on?{text:st.msg}:{files:[st.pdf],text:st.msg});const b=$('#btnShare1');b.classList.add('done');b.textContent='✓ Enviado';}
+  catch(e){if(e&&e.name==='AbortError')return;
+    if(dup.on){toast(copied?'Não abriu o WhatsApp. A mensagem está copiada: cole no grupo.':'Não deu para enviar. Toque em Copiar mensagem.',4500);return;}
+    download();toast('Não deu para enviar direto: o PDF foi baixado'+(copied?' e a mensagem copiada.':'.'),4500);}
 };
 $('#btnDl').onclick=download;
 $('#btnCopy').onclick=async()=>toast(await copyMsg()?'Mensagem copiada':'Não consegui copiar');
 $('#btnNew').onclick=()=>{
   st.photos.forEach(p=>URL.revokeObjectURL(p.url)); st.photos=[]; st.manual=false; st.pdf=null; st.serv=''; st.ex=[]; st.matOk=false;
-  ['ss','data','ini','fim','obs','matC','matG'].forEach(id=>$('#'+id).value=''); Object.keys(touched).forEach(k=>delete touched[k]);
+  ['ss','ssDup','data','ini','fim','obs','matC','matG'].forEach(id=>$('#'+id).value=''); setDup(false); Object.keys(touched).forEach(k=>delete touched[k]);
   paint($('#servChips'),''); renderEx();
   $('#pendOutro').value=''; setMot('umido'); setPend(false);
   document.querySelectorAll('.err.on').forEach(e=>e.classList.remove('on')); document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));

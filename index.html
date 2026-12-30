@@ -111,6 +111,19 @@
   .modoDup .semDup{display:none!important}
   .modoDup #result{margin-top:12px}
   .modoDup #resInfo{white-space:pre-line}
+  /* troca de HD (vazamento no hidrômetro) */
+  #hdBox{border:2px solid var(--azul2);border-radius:10px;background:#f3f8fd;padding:12px;margin:2px 0 12px}
+  #hdBox h3{font-size:15px;margin:0 0 2px;color:var(--azul)}
+  #hdBox h3+label{margin-top:6px}
+  #hdBox .bl{background:#fff;border:1px solid var(--line);border-radius:9px;padding:11px;margin-top:10px}
+  #hdBox input.hd{font:700 19px Consolas,"Roboto Mono",monospace;letter-spacing:1px;text-transform:uppercase}
+  #hdBox input.hd::placeholder,#hdBox input.nm::placeholder{font-weight:400;color:#9aa7b4;text-transform:none;letter-spacing:0}
+  #hdBox input.nm{font-weight:700;font-size:18px}
+  #hdBox input:disabled{background:#eceff3;color:var(--mut)}
+  .nao{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;margin-top:6px;border:1.5px dashed #b9c5d1;border-radius:9px;background:#fff;color:var(--ink);font:500 14.5px Roboto,"Segoe UI",Arial,sans-serif;padding:7px 10px;text-align:left;cursor:pointer}
+  .nao i{flex:none;width:22px;height:22px;border:2px solid #9fb0c2;border-radius:6px;display:grid;place-items:center;font:700 14px Arial;color:#fff}
+  .nao.on{border:1.5px solid var(--warn);background:#fff8ea}
+  .nao.on i{background:var(--warn);border-color:var(--warn)}
   .foot{font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
 </style>
 </head>
@@ -180,6 +193,37 @@
       <span class="lbl" id="exLbl">O que foi feito <span style="font-weight:400">(toque para marcar; pode marcar mais de um)</span></span>
       <div class="hint" id="exHint" style="margin:0 0 4px"></div>
       <div id="exList"></div>
+      <div id="hdBox" hidden>
+        <h3>Troca do hidrômetro</h3>
+        <div class="hint" style="margin:0">Copie os números da plaqueta com calma e tire foto dos dois HDs e do lacre. É por esses números que o HD do cliente é trocado no sistema.</div>
+        <div class="bl">
+          <h3>HD antigo (o que saiu)</h3>
+          <label for="hdA">Número do HD antigo</label>
+          <input id="hdA" class="hd" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: Y26SG0099618">
+          <button type="button" class="nao" data-nao="hdA" aria-pressed="false"><i>✓</i>Não dá para ler o número</button>
+          <label for="hdLA">Leitura do HD antigo</label>
+          <input id="hdLA" class="nm" autocomplete="off" inputmode="numeric" placeholder="Ex.: 1234">
+          <button type="button" class="nao" data-nao="hdLA" aria-pressed="false"><i>✓</i>Não dá para ler a leitura</button>
+          <div id="hdMotBox" hidden><span class="lbl">Por que não dá para ler?</span><div class="chips" id="hdMot"></div></div>
+        </div>
+        <div class="bl">
+          <h3>HD novo (o que ficou no local)</h3>
+          <label for="hdN">Número do HD novo</label>
+          <input id="hdN" class="hd" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ex.: Y26SG0099618">
+          <label for="hdLN">Leitura do HD novo</label>
+          <input id="hdLN" class="nm" autocomplete="off" inputmode="numeric" placeholder="Ex.: 0">
+          <label for="hdLac">Lacre</label>
+          <input id="hdLac" class="nm" autocomplete="off" inputmode="numeric" placeholder="Ex.: 7298443">
+          <button type="button" class="nao" data-nao="hdLac" aria-pressed="false"><i>✓</i>Ficou sem lacre</button>
+        </div>
+        <div class="bl">
+          <h3>Padrão do cliente</h3>
+          <span class="lbl" style="margin-top:6px">Tipo</span><div class="chips two" id="hdTipo"></div>
+          <span class="lbl">Onde fica</span><div class="chips" id="hdLoc"></div>
+        </div>
+        <div class="err" id="e-hd"></div>
+        <div class="err soft" id="e-hdF"></div>
+      </div>
       <div class="err" id="e-ex">Marque o que foi feito ou descreva na observação.</div>
       <div class="err" id="e-exX">Preencha os campos em branco (ou escolha CLIENTE/CESAN) do que foi marcado.</div>
       <label for="obs" id="obsLbl">Observação</label>
@@ -646,11 +690,18 @@ const EXEC_PADRAO=[
   {t:'Eliminado vazamento no cavalete antes do medidor.',g:'elim'},
   {t:'Eliminado vazamento no cavalete depois do medidor.',g:'elim'},
   {t:'Eliminado vazamento no cavalete antes e depois do medidor.',g:'elim'},
+  // hd:true abre o quadro da troca do HD; o texto que vai na mensagem é montado em hdTexto()
+  {t:'Eliminado vazamento no hidrômetro, com troca do HD.',g:'elim',hd:true},
   // "Baixa: XXXX" na mensagem: o favorito Preencher baixa usa este código em vez de deduzir (só nas SS de BAIXA_SEMVAZ)
   {t:'Não havia vazamento {V}.',g:'semvaz',baixa:{'no CAVALETE':'3614','no RAMAL':'3301','na REDE':'3401'}},
   {t:"Não havia falta d'água no local.",g:'semfalta'}
 ];
 const BAIXA_SEMVAZ=['3300','3400','3600'];
+// troca do HD: código de baixa 3631. Se também eliminou vazamento no ramal ou na rede, vale o maior (o favorito deduz)
+const BAIXA_HD='3631', VAZ_MAIOR=/vazamento (no ramal|na rede)/i;
+// os nomes têm que ser iguais aos das listas do SISCOM (o favorito de baixa procura por eles)
+const HD_TIPOS=['Cavalete','Cx. Termoplástica','Cx. Metálica','Enterrado','Outros'], HD_LOCAIS=['Calçada','Muro','Jardim','Interno','Beco','Outros'];
+const HD_MOTIVOS=['HD roubado','HD destruído','HD apagado'];
 const EXEC_COD={
   '3100':[{t:'Realizado ligação de água. Padrão fornecido {P}. Utilizado X Metros de RAMAL.',g:'lig',pre:true},
           {t:'Realizado ligação de água. Padrão fornecido {P}. Utilizado RAMAL DE ESPERA.',g:'lig'}],
@@ -725,6 +776,7 @@ function renderEx(){
       return esc(p);}).join('');
     return `<div class="ex" data-i="${i}"${tk?` data-tk="${tk}"`:''}><span class="box">✓</span><span class="tx">${html}</span></div>`;}).join('');
   if(st.serv) document.querySelectorAll('.ex').forEach(r=>{if(L.length===1||opt(L[+r.dataset.i]).pre) setEx(r,true);});
+  hdMostra();
 }
 function pickSeg(row,k){row.dataset.p=k;row.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.p===String(k)));const s=row.querySelector('.seg');if(s)s.classList.remove('bad');}
 function setEx(row,on){
@@ -736,7 +788,7 @@ function setEx(row,on){
       if(row.dataset.p===undefined&&r.dataset.p!==undefined&&r.dataset.tk===row.dataset.tk) pickSeg(row,r.dataset.p); // leva junto a escolha (ex.: padrão CLIENTE/CESAN)
       r.classList.remove('on'); r.querySelectorAll('.bad').forEach(b=>b.classList.remove('bad')); st.ex=st.ex.filter(x=>x!==+r.dataset.i);});}
   if(on&&pend.on&&opt(execList()[i]).g==='recomp'){setPend(false);toast('Recomposição pendente desligada.');}
-  row.classList.toggle('on',on);st.ex=st.ex.filter(x=>x!==i);if(on)st.ex.push(i);$('#e-ex').classList.remove('on');}
+  row.classList.toggle('on',on);st.ex=st.ex.filter(x=>x!==i);if(on)st.ex.push(i);$('#e-ex').classList.remove('on');hdMostra();}
 $('#exList').addEventListener('click',e=>{const row=e.target.closest('.ex');if(!row)return;
   const sb=e.target.closest('.seg button');
   if(sb){pickSeg(row,sb.dataset.p);$('#e-exX').classList.remove('on');setEx(row,true);return;}
@@ -748,6 +800,7 @@ function exText(i){const row=document.querySelector(`.ex[data-i="${i}"]`);const 
   return opt(execList()[i]).t.replace(/\bX\b|\{([A-Z])\}/g,(m,tk)=>tk==='T'?xs[k++].replace(/[.;,]+$/,''):tk?ESCOLHAS[tk][+row.dataset.p]:xs[k++]);}
 // código de baixa que vai na linha "Baixa:" ("Não havia vazamento" nas SS 3300/3400/3600 e o tipo de recomposição na 3900)
 function baixaCod(){
+  if(hdOn()&&BAIXA_SEMVAZ.includes(st.serv)&&!st.ex.some(i=>VAZ_MAIOR.test(opt(execList()[i]).t))) return BAIXA_HD;
   for(const i of st.ex){const o=opt(execList()[i]);if(!o.baixa) continue;
     if(typeof o.baixa==='string') return o.baixa;
     if(!BAIXA_SEMVAZ.includes(st.serv)) continue;
@@ -756,6 +809,53 @@ function baixaCod(){
   return '';
 }
 ['#matC','#matG'].forEach(id=>$(id).addEventListener('input',()=>{st.matOk=false;$('#e-mat').classList.remove('on');}));
+
+/* ---------- troca do HD (vazamento no hidrômetro) ---------- */
+const hd={nao:{},mot:'',tipo:'',loc:'',ok:''};
+function hdOn(){return st.ex.some(i=>opt(execList()[i]).hd);}
+function hdMostra(){$('#hdBox').hidden=!hdOn();}
+const hdNum=v=>String(v).toUpperCase().replace(/[^A-Z0-9]/g,'');
+const HD_FORMATO=/^[A-Z]\d{2}[A-Z]{1,2}\d{6,7}$/;
+$('#hdMot').innerHTML=HD_MOTIVOS.map(v=>`<button type="button" class="chip" data-v="${v}">${v}</button>`).join('');
+$('#hdTipo').innerHTML=HD_TIPOS.map(v=>`<button type="button" class="chip" data-v="${v}">${v}</button>`).join('');
+$('#hdLoc').innerHTML=HD_LOCAIS.map(v=>`<button type="button" class="chip" data-v="${v}">${v}</button>`).join('');
+function hdLimpaErro(){hd.ok='';$('#e-hd').classList.remove('on');$('#e-hdF').classList.remove('on');$('#hdBox').querySelectorAll('.bad').forEach(b=>b.classList.remove('bad'));}
+function hdNao(id,on){
+  hd.nao[id]=on; const b=$(`.nao[data-nao="${id}"]`),inp=$('#'+id); b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on));
+  if(on) inp.value=''; inp.disabled=on;
+  $('#hdMotBox').hidden=!(hd.nao.hdA||hd.nao.hdLA); hdLimpaErro();
+}
+function hdMot(v){hd.mot=v;paint($('#hdMot'),v);if(v==='HD roubado'){hdNao('hdA',true);hdNao('hdLA',true);}hdLimpaErro();} // roubado: não tem número nem leitura
+$('#hdBox').addEventListener('click',e=>{
+  const n=e.target.closest('.nao'); if(n){hdNao(n.dataset.nao,!hd.nao[n.dataset.nao]);return;}
+  const b=e.target.closest('.chip'); if(!b) return; const cx=b.parentNode.id;
+  if(cx==='hdMot') hdMot(b.dataset.v); else {hd[cx==='hdTipo'?'tipo':'loc']=b.dataset.v;paint(b.parentNode,b.dataset.v);hdLimpaErro();}});
+$('#hdBox').addEventListener('input',e=>{const el=e.target;
+  if(el.matches('input.hd')){const v=hdNum(el.value);if(v!==el.value)el.value=v;}
+  else if(el.id!=='hdLac') el.value=el.value.replace(/[^\d.,]/g,'');
+  hdLimpaErro();});
+// '' = tudo certo; senão, o que falta. Marca os campos com erro.
+function hdFalta(){
+  const f=[],p=(ruim,el,t)=>{el&&el.classList.toggle('bad',ruim);if(ruim)f.push(t);};
+  const a=$('#hdA').value,n=$('#hdN').value;
+  p(!hd.nao.hdA&&!a,$('#hdA'),'número do HD antigo'); p(!hd.nao.hdLA&&!$('#hdLA').value.trim(),$('#hdLA'),'leitura do HD antigo');
+  p((hd.nao.hdA||hd.nao.hdLA)&&!hd.mot,null,'por que não dá para ler');
+  p(!n,$('#hdN'),'número do HD novo'); p(!$('#hdLN').value.trim(),$('#hdLN'),'leitura do HD novo');
+  p(!hd.nao.hdLac&&!$('#hdLac').value.trim(),$('#hdLac'),'lacre');
+  p(!hd.tipo,null,'tipo do padrão'); p(!hd.loc,null,'onde fica o padrão');
+  if(f.length) return 'Falta preencher: '+f.join(', ')+'.';
+  if(a&&a===n){$('#hdN').classList.add('bad');return 'O número do HD novo está igual ao do antigo. Confira nas plaquetas.';}
+  return '';
+}
+function hdEstranho(){return ['hdA','hdN'].filter(id=>!hd.nao[id]&&!HD_FORMATO.test($('#'+id).value)).map(id=>$('#'+id).value);}
+function hdDados(){return {ant:hd.nao.hdA?'':$('#hdA').value,leitAnt:hd.nao.hdLA?'':$('#hdLA').value.trim(),mot:(hd.nao.hdA||hd.nao.hdLA)?hd.mot:'',
+  novo:$('#hdN').value,leitNovo:$('#hdLN').value.trim(),lacre:hd.nao.hdLac?'':$('#hdLac').value.trim(),tipo:hd.tipo,loc:hd.loc};}
+// uma informação por linha; o favorito de baixa lê estas linhas pelos nomes ("HD Antigo:", "Leitura HD Antigo:"…)
+function hdTexto(h){const mot=h.mot?` (${h.mot})`:'';
+  return ['Eliminado vazamento no hidrômetro, foi necessária a substituição:',`HD Antigo: ${h.ant||'não foi possível identificar'+mot}`,`Leitura HD Antigo: ${h.leitAnt||'não foi possível ler'+mot}`,
+    `HD Novo: ${h.novo}`,`Leitura HD Novo: ${h.leitNovo}`,`Lacre: ${h.lacre||'não instalado'}`].join('\n');}
+function hdZera(){['hdA','hdLA','hdN','hdLN','hdLac'].forEach(id=>$('#'+id).value='');['hdA','hdLA','hdLac'].forEach(id=>hdNao(id,false));
+  hd.mot=hd.tipo=hd.loc='';['#hdMot','#hdTipo','#hdLoc'].forEach(b=>paint($(b),''));hdLimpaErro();}
 
 /* ---------- recomposição pendente ---------- */
 const pend={on:false,mot:'umido'};
@@ -908,6 +1008,10 @@ function check(){
     const sg=row.querySelector('.seg'); if(sg){const b=row.dataset.p===undefined;sg.classList.toggle('bad',b);if(b)blank=true;}});
   document.querySelectorAll('.ex:not(.on) input.x, .ex:not(.on) .seg').forEach(x=>x.classList.remove('bad'));
   set('exX',null,blank);
+  const fh=hdOn()?hdFalta():''; $('#e-hd').textContent=fh; set('hd',null,!!fh);
+  if(hdOn()&&!fh){const est=hdEstranho().join(' e ');
+    if(est&&hd.ok!==est){$('#e-hdF').innerHTML=`Confira na plaqueta: <b>${esc(est)}</b> não parece número de HD (o comum é como Y26SG0099618). Se está certo, toque em <b>Gerar</b> de novo.`;$('#e-hdF').classList.add('on');hd.ok=est;ok=false;}
+    else $('#e-hdF').classList.remove('on');}
   if(ok&&!$('#matC').value.trim()&&!$('#matG').value.trim()&&!st.matOk){$('#e-mat').classList.add('on');st.matOk=true;ok=false;}
   if(!ok){const first=document.querySelector('.err.on');if(first)first.scrollIntoView({behavior:'smooth',block:'center'});}
   return ok;
@@ -925,6 +1029,7 @@ function buildMsg(x){
   L.push(`Material CESAN: ${mc.length?mc.join('; '):'não utilizado'}`);
   L.push(`Material Global: ${mg.length?mg.join('; '):'não utilizado'}`);
   L.push(`Equipe: ${x.eq}`,`Fotos: ${x.n} (relatório em PDF)`);
+  if(x.hd) L.push(`Tipo de padrão: ${x.hd.tipo}`,`Localização: ${x.hd.loc}`); // depois de "Fotos:" para não entrar no texto da baixa
   if(x.pend) L.push(`⚠️ *${x.pend}*`); // negrito no WhatsApp; fica por último para não entrar no texto da baixa
   return L.join('\n');
 }
@@ -945,7 +1050,8 @@ function place(doc,im){const X=21,Y=133,AW=553,AH=841.89-Y-18;const k=Math.min(A
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault(); if(dup.on){gerarDup();return;} if(!check()) return;
   const x={ss:fmtSS($('#ss').value),serv:st.serv,eq:st.eq,data:$('#data').value,ini:$('#ini').value,fim:$('#fim').value,
-    exec:[...st.ex].sort((a,b)=>a-b).map(exText).join(' '),obs:$('#obs').value.trim().replace(/\s*\n+\s*/g,' '),matC:$('#matC').value.trim(),matG:$('#matG').value.trim(),n:st.photos.length,baixa:baixaCod()};
+    exec:[...st.ex].sort((a,b)=>a-b).filter(i=>!opt(execList()[i]).hd).map(exText).join(' '),obs:$('#obs').value.trim().replace(/\s*\n+\s*/g,' '),matC:$('#matC').value.trim(),matG:$('#matG').value.trim(),n:st.photos.length,baixa:baixaCod()};
+  if(hdOn()){x.hd=hdDados();x.exec=(x.exec?x.exec+'\n':'')+hdTexto(x.hd);}
   x.pend=pend.on?pendFrase():'';
   if(x.pend&&!x.exec&&!x.obs) x.exec=x.pend; // só a recomposição pendente marcada
   x.mat=[x.matC,x.matG].filter(Boolean).join('\n'); // total, para quem ainda lê o campo antigo
@@ -996,7 +1102,7 @@ $('#btnNew').onclick=()=>{
   st.photos.forEach(p=>URL.revokeObjectURL(p.url)); st.photos=[]; st.manual=false; st.pdf=null; st.serv=''; st.ex=[]; st.matOk=false;
   ['ss','ssDup','data','ini','fim','obs','matC','matG'].forEach(id=>$('#'+id).value=''); setDup(false); Object.keys(touched).forEach(k=>delete touched[k]);
   paint($('#servChips'),''); renderEx();
-  $('#pendOutro').value=''; setMot('umido'); setPend(false);
+  $('#pendOutro').value=''; setMot('umido'); setPend(false); hdZera();
   document.querySelectorAll('.err.on').forEach(e=>e.classList.remove('on')); document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
   $('#result').style.display='none'; render(); window.scrollTo(0,0);
 };
